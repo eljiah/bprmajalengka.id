@@ -1253,6 +1253,7 @@ function initSimulator() {
   const displayTotalLoan = document.getElementById('sim-result-total');
   const displayPlafondSummary = document.getElementById('sim-result-plafond');
   const displayTenorSummary = document.getElementById('sim-result-tenor');
+  const displayTotalInterestLabel = document.getElementById('sim-result-total-interest-label');
   const displayTotalInterest = document.getElementById('sim-result-total-interest');
   const btnKonsultasiWa = document.getElementById('sim-btn-wa');
   const btnAjukanKredit = document.getElementById('sim-btn-ajukan');
@@ -1294,6 +1295,7 @@ function initSimulator() {
     if (displayMonthlyInstallment) displayMonthlyInstallment.textContent = formatRupiah(monthlyInstallment);
     if (displayPrincipalMonthly) displayPrincipalMonthly.textContent = formatRupiah(principalMonthly);
     if (displayInterestMonthly) displayInterestMonthly.textContent = formatRupiah(interestMonthly);
+    if (displayTotalInterestLabel) displayTotalInterestLabel.textContent = `Total Bunga (${currentTenor} Bulan):`;
     if (displayTotalInterest) displayTotalInterest.textContent = formatRupiah(totalRepayment - currentPlafond);
     if (displayTotalLoan) displayTotalLoan.textContent = formatRupiah(totalRepayment);
     if (displayPlafondSummary) displayPlafondSummary.textContent = formatRupiah(currentPlafond);

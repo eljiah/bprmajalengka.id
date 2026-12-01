@@ -720,7 +720,7 @@
                   <span id="sim-result-interest" class="font-bold">Rp 125.000</span>
                 </div>
                 <div class="flex justify-between py-1">
-                  <span class="text-slate-400">Total Bunga (24 Bulan):</span>
+                  <span id="sim-result-total-interest-label" class="text-slate-400">Total Bunga (24 Bulan):</span>
                   <span id="sim-result-total-interest" class="font-bold text-amber-200">Rp 3.000.000</span>
                 </div>
                 <div class="flex justify-between p-3 rounded-xl bg-white/[0.08] font-bold text-amber-300 mt-2">
