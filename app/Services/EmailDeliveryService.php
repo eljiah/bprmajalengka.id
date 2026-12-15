@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\EmailLog;
+use App\Rules\DeliverableEmail;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -10,6 +11,20 @@ class EmailDeliveryService
 {
     public function send(?string $recipient, string $type, callable $dispatch, ?string $reference = null): bool
     {
+        if (!app()->environment('testing') && is_string($recipient) && str_contains($recipient, '@')) {
+            $domain = substr($recipient, (int) strrpos($recipient, '@') + 1);
+            if (DeliverableEmail::isBlockedDomain($domain)) {
+                $this->recordFailure(
+                    $recipient,
+                    $type,
+                    'Pengiriman dibatalkan: domain email tujuan merupakan domain contoh/tidak valid.',
+                    $reference
+                );
+
+                return false;
+            }
+        }
+
         $emailLog = EmailLog::create([
             'recipient' => $recipient,
             'type' => $type,

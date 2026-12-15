@@ -10,6 +10,7 @@ use App\Models\LoanApplication;
 use App\Models\Product;
 use App\Models\PublicationReport;
 use App\Models\Setting;
+use App\Rules\DeliverableEmail;
 use App\Services\AntiFraudService;
 use App\Services\EmailDeliveryService;
 use App\Mail\ComplaintSubmittedMail;
@@ -232,7 +233,7 @@ class PublicApiController extends Controller
             'nama' => ['required', 'string', 'max:150'],
             'alamat' => ['required', 'string'],
             'hp' => ['required', 'string', 'max:25'],
-            'email' => ['required', 'email:rfc,filter', 'max:150'],
+            'email' => ['required', 'email:rfc,filter', 'max:150', new DeliverableEmail()],
             'nominal' => ['required', 'numeric', 'min:500000'],
             'tenor' => ['required', 'integer', 'min:1', 'max:120'],
             'tujuan' => ['required', 'string'],
@@ -250,6 +251,8 @@ class PublicApiController extends Controller
             'nama.required' => 'Nama lengkap debitur wajib diisi.',
             'alamat.required' => 'Alamat lengkap KTP wajib diisi.',
             'hp.required' => 'Nomor kontak / WhatsApp wajib diisi.',
+            'email.required' => 'Alamat email wajib diisi.',
+            'email.email' => 'Format alamat email tidak valid.',
             'nominal.min' => 'Pengajuan pinjaman minimal Rp 500.000,-.',
             'agunan.required' => 'Keterangan agunan/jaminan wajib diisi.',
         ]);
@@ -384,7 +387,7 @@ class PublicApiController extends Controller
         // 4. Input validation
         $validator = Validator::make($request->all(), [
             'nama' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'email:rfc,filter', 'max:150'],
+            'email' => ['required', 'email:rfc,filter', 'max:150', new DeliverableEmail()],
             'telepon' => ['required', 'string', 'max:30'],
             'nomor_rekening' => ['nullable', 'string', 'max:50'],
             'kategori' => ['required', 'string', 'max:50'],

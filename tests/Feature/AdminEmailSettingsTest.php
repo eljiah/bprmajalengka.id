@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\EmailLog;
 use App\Models\User;
+use App\Rules\DeliverableEmail;
 use App\Services\EmailDeliveryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Validator;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -71,5 +73,45 @@ class AdminEmailSettingsTest extends TestCase
             ->assertSessionHasErrors('email');
 
         $this->assertSame(0, EmailLog::count());
+    }
+
+    public function test_deliverable_email_rule_blocks_reserved_domains_in_production(): void
+    {
+        $this->assertTrue(DeliverableEmail::isBlockedDomain('example.com'));
+        $this->assertTrue(DeliverableEmail::isBlockedDomain('sub.example.com'));
+        $this->assertTrue(DeliverableEmail::isBlockedDomain('test.com'));
+        $this->assertFalse(DeliverableEmail::isBlockedDomain('gmail.com'));
+
+        $this->app->detectEnvironment(fn () => 'production');
+
+        $validator = Validator::make(
+            ['email' => 'audit@example.com'],
+            ['email' => ['required', 'email:rfc,filter', new DeliverableEmail()]]
+        );
+
+        $this->assertTrue($validator->fails());
+
+        $called = false;
+        $sent = app(EmailDeliveryService::class)->send(
+            'audit@example.com',
+            'complaint_confirmation',
+            function () use (&$called): void {
+                $called = true;
+            },
+            'BM-ADU-TEST'
+        );
+
+        $this->assertFalse($sent);
+        $this->assertFalse($called);
+        $this->assertDatabaseHas('email_logs', [
+            'recipient' => 'audit@example.com',
+            'status' => 'failed',
+            'reference' => 'BM-ADU-TEST',
+        ]);
+    }
+
+    public function test_smtp_mailer_has_explicit_timeout_configured(): void
+    {
+        $this->assertGreaterThan(0, (int) config('mail.mailers.smtp.timeout'));
     }
 }

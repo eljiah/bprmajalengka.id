@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\EmailLog;
 use App\Models\Setting;
+use App\Rules\DeliverableEmail;
 use App\Services\EmailDeliveryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,7 +41,7 @@ class SettingController extends Controller
     public function testEmail(Request $request, EmailDeliveryService $emailDelivery): RedirectResponse
     {
         $validated = $request->validate([
-            'email' => ['required', 'email', 'max:255'],
+            'email' => ['required', 'email:rfc,filter', 'max:255', new DeliverableEmail()],
         ]);
 
         $recipient = $validated['email'];
