@@ -58,6 +58,7 @@ class AdminAuthTest extends TestCase
         $response = $this->actingAs($user)->get('/admin');
         $response->assertStatus(200);
         $response->assertSee('Ringkasan Dashboard BPR Majalengka');
+        $response->assertSee('1 Pusat Operasional + 8 Kantor Cabang');
     }
 
     public function test_admin_can_logout(): void

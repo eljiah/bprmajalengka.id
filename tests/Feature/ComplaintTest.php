@@ -10,9 +10,12 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\AntiFraudService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ComplaintTest extends TestCase
@@ -351,5 +354,109 @@ class ComplaintTest extends TestCase
             ->assertExitCode(0);
 
         Mail::assertSent(\Illuminate\Mail\Mailable::class, 0); // Sent via Mail::raw
+    }
+
+    /**
+     * White-Box Path 1 (1 -> 2 -> 3 -> 14): Rate Limiter rejects after 5 attempts within 15 minutes.
+     */
+    public function test_complaint_submission_rate_limiter_blocks_after_five_attempts(): void
+    {
+        $rateKey = 'complaint-submit:127.0.0.1';
+        RateLimiter::clear($rateKey);
+
+        for ($i = 0; $i < 5; $i++) {
+            $response = $this->postJson('/pengaduan', [
+                'captcha_token' => 'invalid-token',
+                'captcha_answer' => '0',
+            ]);
+            $response->assertStatus(422);
+        }
+
+        $blockedResponse = $this->postJson('/pengaduan', [
+            'captcha_token' => 'invalid-token',
+            'captcha_answer' => '0',
+        ]);
+
+        $blockedResponse->assertStatus(429)
+            ->assertJson([
+                'success' => false,
+            ]);
+
+        RateLimiter::clear($rateKey);
+    }
+
+    /**
+     * White-Box Path 4 (1 -> 2 -> 4 -> 6 -> 8 -> 9 -> 14): Validation rejects invalid fields after CAPTCHA passes.
+     */
+    public function test_complaint_submission_fails_validation_with_valid_captcha(): void
+    {
+        RateLimiter::clear('complaint-submit:127.0.0.1');
+        $captcha = $this->solveCaptcha();
+
+        $response = $this->postJson('/pengaduan', [
+            'nama' => 'Dedi Kurniawan',
+            'email' => 'dedi@example.com',
+            'telepon' => '081234567890',
+            'kategori' => 'layanan',
+            'judul' => 'Uji Validasi',
+            'isi_pengaduan' => 'Pendek', // < 10 chars fails validation
+            'captcha_token' => $captcha['token'],
+            'captcha_answer' => $captcha['answer'],
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJson([
+                'success' => false,
+            ])
+            ->assertJsonStructure([
+                'errors' => ['isi_pengaduan'],
+            ]);
+    }
+
+    /**
+     * White-Box Path 5 (1 -> 2 -> 4 -> 6 -> 8 -> 10 -> 11 -> 12 -> 13 -> 14): Valid submission with attachment stored.
+     */
+    public function test_successful_complaint_submission_stores_attachment_file(): void
+    {
+        RateLimiter::clear('complaint-submit:127.0.0.1');
+        Mail::fake();
+        Storage::fake('public');
+        Setting::set('email_official', 'kontak@bankmajalengka.co.id');
+
+        $captcha = $this->solveCaptcha();
+        $file = UploadedFile::fake()->create('bukti_transaksi.pdf', 120, 'application/pdf');
+
+        $response = $this->post('/pengaduan', [
+            'nama' => 'Rina Kartika',
+            'email' => 'rina@example.com',
+            'telepon' => '081223344556',
+            'kategori' => 'transaksi',
+            'judul' => 'Bukti Struk Transfer',
+            'isi_pengaduan' => 'Melampirkan bukti struk transaksi untuk pemeriksaan lebih lanjut oleh petugas.',
+            'lampiran' => $file,
+            'captcha_token' => $captcha['token'],
+            'captcha_answer' => $captcha['answer'],
+        ], ['Accept' => 'application/json']);
+
+        $response->assertStatus(201)
+            ->assertJson(['success' => true]);
+
+        $ticketCode = $response->json('data.ticket_code');
+        $complaint = Complaint::where('ticket_code', $ticketCode)->firstOrFail();
+
+        $this->assertNotNull($complaint->lampiran);
+        $this->assertStringStartsWith('complaints/ADU_', $complaint->lampiran);
+        Storage::disk('public')->assertExists($complaint->lampiran);
+    }
+
+    private function solveCaptcha(): array
+    {
+        $captcha = $this->antiFraud->generateCaptcha();
+        $decrypted = json_decode(Crypt::decryptString($captcha['token']), true);
+
+        return [
+            'token' => $captcha['token'],
+            'answer' => (string) $decrypted['ans'],
+        ];
     }
 }
